@@ -25,19 +25,19 @@ const admin = createClient(supabaseUrl, secretKey, {
 const DEMO_USERS = [
   {
     key: 'aarav',
-    email: 'aarav@college.edu.in',
+    email: 'aarav@poornima.edu.in',
     full_name: 'Aarav Sharma',
     role: 'student' as const,
   },
   {
     key: 'meera',
-    email: 'meera@college.edu.in',
+    email: 'meera@poornima.edu.in',
     full_name: 'Meera Nair',
     role: 'student' as const,
   },
   {
     key: 'security',
-    email: 'security@college.edu.in',
+    email: 'security@poornima.edu.in',
     full_name: 'Campus Security Desk',
     role: 'security' as const,
   },
@@ -208,7 +208,7 @@ async function main() {
       contact_value:
         row.handover_method === 'security_desk'
           ? 'Security Desk, Main Gate, 9am-6pm'
-          : 'meera@college.edu.in',
+          : 'meera@poornima.edu.in',
     })
   }
 
@@ -233,7 +233,7 @@ async function main() {
       answer: 'Initials A.S. and roll 22CS104 inside sliding cover.',
       status: 'approved',
       contact_method: 'email',
-      contact_value: 'aarav@college.edu.in',
+      contact_value: 'aarav@poornima.edu.in',
       decided_at: subHours(new Date(), 12).toISOString(),
     })
     .select('id')
@@ -249,13 +249,13 @@ async function main() {
         claim_id: approvedClaim.id,
         user_id: meeraId,
         method: 'email',
-        value: 'meera@college.edu.in',
+        value: 'meera@poornima.edu.in',
       },
       {
         claim_id: approvedClaim.id,
         user_id: aaravId,
         method: 'email',
-        value: 'aarav@college.edu.in',
+        value: 'aarav@poornima.edu.in',
       },
     ])
   }

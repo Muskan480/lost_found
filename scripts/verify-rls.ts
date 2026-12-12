@@ -53,14 +53,14 @@ async function main() {
   // Sign in seeded accounts
   const { data: aaravAuth, error: aErr } =
     await aaravClient.auth.signInWithPassword({
-      email: 'aarav@college.edu.in',
+      email: 'aarav@poornima.edu.in',
       password: demoPassword,
     })
   assert.ifError(aErr)
   if (!aaravAuth.user) throw new Error('Missing Aarav auth user.')
 
   const { error: mErr } = await meeraClient.auth.signInWithPassword({
-    email: 'meera@college.edu.in',
+    email: 'meera@poornima.edu.in',
     password: demoPassword,
   })
   assert.ifError(mErr)
@@ -91,7 +91,7 @@ async function main() {
     private_details: 'Hidden probe mark',
     expected_answer: 'TOP_SECRET_PROBE_ANSWER',
     contact_method: 'email',
-    contact_value: 'aarav@college.edu.in',
+    contact_value: 'aarav@poornima.edu.in',
   })
   assert.ifError(secErr)
 

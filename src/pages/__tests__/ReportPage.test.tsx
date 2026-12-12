@@ -54,9 +54,7 @@ describe('ReportPage Lost/Found & Camera/Gallery fixes', () => {
     expect(lostBtn).toHaveAttribute('aria-checked', 'true')
     expect(foundBtn).toHaveAttribute('aria-checked', 'false')
 
-    // Continue to Step 2 and verify Lost labels and cleared stale title
-    fireEvent.click(screen.getByRole('button', { name: /Continue/i }))
-
+    // Verify Lost labels, cleared stale title, and gallery-only upload right on Step 1
     const titleInput = (await screen.findByLabelText(
       /What did you lose\?/i,
     )) as HTMLInputElement
@@ -64,20 +62,9 @@ describe('ReportPage Lost/Found & Camera/Gallery fixes', () => {
     expect(screen.getByLabelText(/Date Lost/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/Where did you lose it\?/i)).toBeInTheDocument()
 
-    // Fill Step 2
-    fireEvent.change(titleInput, {
-      target: { value: 'Blue Hydro Water Bottle' },
-    })
-    fireEvent.change(screen.getByLabelText(/Public Description/i), {
-      target: { value: 'Left near basketball court benches after practice.' },
-    })
-
-    // Continue to Step 3 (Photos)
-    fireEvent.click(screen.getByRole('button', { name: /Continue/i }))
-
-    const galleryInput = (await screen.findByLabelText(
+    const galleryInput = screen.getByLabelText(
       /Upload photos from gallery/i,
-    )) as HTMLInputElement
+    ) as HTMLInputElement
 
     expect(galleryInput).toHaveAttribute('accept', 'image/*')
     expect(galleryInput).toHaveAttribute('multiple')
@@ -90,8 +77,16 @@ describe('ReportPage Lost/Found & Camera/Gallery fixes', () => {
       screen.queryByRole('button', { name: /Take Photo/i }),
     ).not.toBeInTheDocument()
 
-    // Continue to Step 4 & publish Lost report
+    // Fill Step 1 and continue to Step 2
+    fireEvent.change(titleInput, {
+      target: { value: 'Blue Hydro Water Bottle' },
+    })
+    fireEvent.change(screen.getByLabelText(/Public Description/i), {
+      target: { value: 'Left near basketball court benches after practice.' },
+    })
     fireEvent.click(screen.getByRole('button', { name: /Continue/i }))
+
+    // Fill Step 2 & publish Lost report
 
     fireEvent.change(
       await screen.findByLabelText(/Private Identifying Marks/i),

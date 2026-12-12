@@ -47,7 +47,10 @@ export function MePage() {
   const reopenItem = useReopenItem()
   const withdrawClaim = useWithdrawClaim()
 
-  const [activeTab, setActiveTab] = useState<DashboardTab>('review')
+  const [selectedTab, setSelectedTab] = useState<DashboardTab | null>(null)
+  const activeTab: DashboardTab =
+    selectedTab ?? (claimsToReview.length > 0 ? 'review' : 'posts')
+  const setActiveTab = setSelectedTab
   const [editingItem, setEditingItem] = useState<Item | null>(null)
   const [deletingItem, setDeletingItem] = useState<Item | null>(null)
 

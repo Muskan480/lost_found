@@ -26,7 +26,7 @@ import { createSeedState, type DemoStoreState } from './seedData'
 import type { CampusFindApi, DemoAccountKey } from './types'
 import { findMatchesForItem } from '../matching'
 
-const STORAGE_KEY = 'campusfind_demo_state_v1'
+const STORAGE_KEY = 'campusfind_demo_state_v2'
 
 function cloneState(state: DemoStoreState): DemoStoreState {
   return JSON.parse(JSON.stringify(state)) as DemoStoreState
@@ -60,7 +60,21 @@ function saveState(state: DemoStoreState): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
   } catch {
-    // Ignore storage quota errors in restricted environments
+    // Fallback on storage quota errors: drop draft and trim data-URL photos on older items
+    try {
+      window.localStorage.removeItem('campusfind_report_draft_v1')
+      const trimmed: DemoStoreState = {
+        ...state,
+        items: state.items.map((item, idx) =>
+          idx < 5
+            ? item
+            : { ...item, photos: item.photos.filter((p) => !p.startsWith('data:image/jpeg') && !p.startsWith('data:image/png')) },
+        ),
+      }
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed))
+    } catch {
+      // In-memory state remains intact even if storage is unavailable
+    }
   }
 }
 
@@ -171,6 +185,7 @@ export class DemoCampusFindApi implements CampusFindApi {
     this.state.currentUserId = existing.id
     this.persist()
     this.notifyAuth()
+    this.notifySubscribers()
     return { ...existing }
   }
 
@@ -206,6 +221,7 @@ export class DemoCampusFindApi implements CampusFindApi {
     this.state.currentUserId = newProfile.id
     this.persist()
     this.notifyAuth()
+    this.notifySubscribers()
     return { ...newProfile }
   }
 
@@ -376,9 +392,7 @@ export class DemoCampusFindApi implements CampusFindApi {
     })
 
     this.persist()
-    if (computedMatches.length > 0) {
-      this.notifySubscribers()
-    }
+    this.notifySubscribers()
     return this.formatItemForViewer(newItem, viewer)
   }
 
@@ -876,7 +890,6 @@ export class DemoCampusFindApi implements CampusFindApi {
       throw new Error('Security Desk access required.')
     }
     return this.state.items
-      .filter((i) => i.handover_method === 'security_desk' || i.held_at_desk)
       .map((i) => this.formatItemForViewer(i, viewer))
       .sort(
         (a, b) =>

@@ -48,7 +48,7 @@ create table if not exists public.allowed_email_domains (
 );
 
 insert into public.allowed_email_domains (domain)
-values ('college.edu.in')
+values ('poornima.edu.in')
 on conflict (domain) do nothing;
 
 create or replace function public.is_allowed_college_email(p_email text)
@@ -182,7 +182,7 @@ begin
       'error',
       jsonb_build_object(
         'http_code', 403,
-        'message', 'Signup is restricted to verified college email addresses (@college.edu.in).'
+        'message', 'Signup is restricted to verified college email addresses (@poornima.edu.in).'
       )
     );
   end if;

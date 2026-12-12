@@ -88,12 +88,7 @@ const reportSchema = z
 
 type ReportFormValues = z.infer<typeof reportSchema>
 
-const STEP_TITLES = [
-  'Lost or Found',
-  'Item Details',
-  'Photos',
-  'Verify & Handover',
-] as const
+const STEP_TITLES = ['Details & Photos', 'Verify & Handover'] as const
 
 function buildEmptyValues(
   type: ItemType,
@@ -250,12 +245,8 @@ export function ReportPage() {
 
   const handleNext = async () => {
     if (step === 1) {
-      const ok = await form.trigger(['type'])
-      if (ok) setStep(2)
-      return
-    }
-    if (step === 2) {
       const ok = await form.trigger([
+        'type',
         'title',
         'category',
         'description',
@@ -263,11 +254,7 @@ export function ReportPage() {
         'location_detail',
         'occurred_at',
       ])
-      if (ok) setStep(3)
-      return
-    }
-    if (step === 3) {
-      setStep(4)
+      if (ok) setStep(2)
     }
   }
 
@@ -290,8 +277,8 @@ export function ReportPage() {
         selected.map(async (file) => {
           try {
             const compressed = await imageCompression(file, {
-              maxSizeMB: 0.25,
-              maxWidthOrHeight: 1200,
+              maxSizeMB: 0.12,
+              maxWidthOrHeight: 960,
               useWebWorker: true,
             })
             return await readBlobAsDataUrl(compressed)
@@ -391,7 +378,7 @@ export function ReportPage() {
             </span>
           </div>
           <p className="text-xs text-slate-500 sm:text-sm">
-            Step {step} of 4 — {STEP_TITLES[step - 1]} (draft autosaved)
+            Step {step} of 2 — {STEP_TITLES[step - 1]} (draft autosaved)
           </p>
         </div>
         <button
@@ -405,7 +392,7 @@ export function ReportPage() {
 
       {/* Progress bar */}
       <div aria-label="Report progress" className="space-y-1.5">
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {STEP_TITLES.map((label, idx) => {
             const stepNum = idx + 1
             const active = stepNum === step
@@ -445,18 +432,9 @@ export function ReportPage() {
         className="rounded-xl border border-slate-200/90 bg-slate-50/90 p-4 sm:p-6"
         noValidate
       >
-        {/* STEP 1: TYPE */}
+        {/* STEP 1: TYPE, DETAILS & PHOTOS */}
         {step === 1 && (
-          <div className="space-y-3.5">
-            <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                Did you find or lose this item?
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-600 sm:text-sm">
-                Choose one below to tailor the report form and verification flow.
-              </p>
-            </div>
-
+          <div className="space-y-4">
             <div
               className="grid grid-cols-1 gap-3 sm:grid-cols-2"
               role="radiogroup"
@@ -467,14 +445,14 @@ export function ReportPage() {
                 role="radio"
                 aria-checked={currentType === 'found'}
                 onClick={() => handleSelectType('found')}
-                className={`relative flex flex-col items-start rounded-xl border-2 p-4 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
+                className={`relative flex flex-col items-start rounded-xl border-2 p-3.5 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
                   currentType === 'found'
                     ? 'border-blue-700 bg-blue-50/60 ring-1 ring-blue-700/20'
                     : 'border-slate-200 bg-white/80 hover:border-blue-300 hover:bg-white'
                 }`}
               >
                 <div className="flex w-full items-center justify-between">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-700 text-white">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-700 text-white">
                     <HandHeart className="h-4 w-4" aria-hidden="true" />
                   </span>
                   {currentType === 'found' && (
@@ -484,12 +462,11 @@ export function ReportPage() {
                     </span>
                   )}
                 </div>
-                <p className="mt-3 text-sm font-semibold text-slate-900 sm:text-base">
+                <p className="mt-2.5 text-sm font-semibold text-slate-900">
                   I Found Something
                 </p>
-                <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-                  Post what you found and verify the real owner before handing it
-                  over.
+                <p className="mt-0.5 text-xs text-slate-600">
+                  Post a found item and verify the owner before returning.
                 </p>
               </button>
 
@@ -498,14 +475,14 @@ export function ReportPage() {
                 role="radio"
                 aria-checked={currentType === 'lost'}
                 onClick={() => handleSelectType('lost')}
-                className={`relative flex flex-col items-start rounded-xl border-2 p-4 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
+                className={`relative flex flex-col items-start rounded-xl border-2 p-3.5 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
                   currentType === 'lost'
                     ? 'border-amber-500 bg-amber-50/70 ring-1 ring-amber-500/25'
                     : 'border-slate-200 bg-white/80 hover:border-amber-300 hover:bg-white'
                 }`}
               >
                 <div className="flex w-full items-center justify-between">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500 text-white">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500 text-white">
                     <Search className="h-4 w-4" aria-hidden="true" />
                   </span>
                   {currentType === 'lost' && (
@@ -515,21 +492,15 @@ export function ReportPage() {
                     </span>
                   )}
                 </div>
-                <p className="mt-3 text-sm font-semibold text-slate-900 sm:text-base">
+                <p className="mt-2.5 text-sm font-semibold text-slate-900">
                   I Lost Something
                 </p>
-                <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-                  Alert the campus community and verify anyone who claims to
-                  have found it.
+                <p className="mt-0.5 text-xs text-slate-600">
+                  Alert campus and verify anyone who finds it.
                 </p>
               </button>
             </div>
-          </div>
-        )}
 
-        {/* STEP 2: DETAILS */}
-        {step === 2 && (
-          <div className="space-y-3.5">
             <div>
               <label
                 htmlFor="report-title"
@@ -643,23 +614,21 @@ export function ReportPage() {
               >
                 Public Description *
               </label>
-              <div className="mb-2 flex items-start gap-2 rounded-lg border border-amber-300/60 bg-amber-50/70 p-2.5 text-xs text-amber-900">
+              <div className="mb-2 flex items-start gap-2 rounded-lg border border-amber-300/60 bg-amber-50/70 p-2 text-xs text-amber-900">
                 <AlertTriangle
                   className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600"
                   aria-hidden="true"
                 />
                 <span>
-                  <strong>Keep secret marks out of here:</strong> Do not write
-                  serial numbers, stickers, ID digits, or lockscreen details in
-                  the public description.
+                  Keep secret marks, ID numbers, and stickers out of the public description.
                 </span>
               </div>
               <textarea
                 id="report-description"
-                rows={3}
+                rows={2}
                 placeholder={
                   isLost
-                    ? 'Describe general appearance and where you last remember having it...'
+                    ? 'Describe general appearance and where you last had it...'
                     : 'Describe general appearance and where it was seen...'
                 }
                 {...form.register('description')}
@@ -671,113 +640,90 @@ export function ReportPage() {
                 </p>
               )}
             </div>
-          </div>
-        )}
 
-        {/* STEP 3: PHOTOS */}
-        {step === 3 && (
-          <div className="space-y-4">
-            <div>
-              <h2 className="text-lg font-semibold text-slate-900">
-                Add Photos (up to {APP_CONFIG.maxPhotosPerItem})
-              </h2>
-              <p className="text-sm text-slate-600">
-                {isLost
-                  ? 'Add reference photos of your lost item if you have any. '
-                  : 'Add photos of the item you found. '}
-                Photos are compressed automatically on your device before upload.
-              </p>
-            </div>
-
-            {currentCategory === 'ID Cards' && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-violet-200 bg-violet-50 p-3.5 text-xs text-violet-900">
-                <Lock
-                  className="mt-0.5 h-4 w-4 shrink-0 text-violet-700"
-                  aria-hidden="true"
-                />
-                <span>
-                  <strong>ID Card Privacy Shield:</strong> Photos of ID Cards
-                  are stored privately and never shown publicly. Only you,
-                  Security Desk, and an approved claimant can view them.
+            {/* Photos (optional gallery upload) */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-700 sm:text-sm">
+                  Photos (optional, up to {APP_CONFIG.maxPhotosPerItem})
                 </span>
+                {currentPhotos.length > 0 && (
+                  <span className="text-xs font-medium text-slate-500">
+                    {currentPhotos.length}/{APP_CONFIG.maxPhotosPerItem} added
+                  </span>
+                )}
               </div>
-            )}
 
-            {/* Single clean gallery upload input (no capture attribute) */}
-            <input
-              ref={galleryInputRef}
-              type="file"
-              accept="image/*"
-              multiple
-              aria-label="Upload photos from gallery"
-              disabled={
-                compressing ||
-                currentPhotos.length >= APP_CONFIG.maxPhotosPerItem
-              }
-              onChange={handlePhotoFiles}
-              className="hidden"
-            />
+              {currentCategory === 'ID Cards' && (
+                <div className="flex items-start gap-2 rounded-lg border border-violet-200 bg-violet-50 p-2.5 text-xs text-violet-900">
+                  <Lock
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-700"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    <strong>ID Card Privacy Shield:</strong> ID photos are kept private and visible only to you, Security Desk, and an approved claimant.
+                  </span>
+                </div>
+              )}
 
-            <button
-              type="button"
-              disabled={
-                compressing ||
-                currentPhotos.length >= APP_CONFIG.maxPhotosPerItem
-              }
-              onClick={() => galleryInputRef.current?.click()}
-              className="flex w-full flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-300 bg-white/80 px-4 py-5 text-slate-800 transition hover:border-blue-500 hover:bg-white disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-            >
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-100/80 text-blue-700">
-                <ImagePlus className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <span className="text-sm font-semibold">
-                {compressing ? 'Compressing...' : 'Choose from Gallery'}
-              </span>
-              <span className="text-xs text-slate-500">
-                Select up to {APP_CONFIG.maxPhotosPerItem} photos from your device
-              </span>
-            </button>
+              {/* Single clean gallery upload input (no capture attribute) */}
+              <input
+                ref={galleryInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                aria-label="Upload photos from gallery"
+                disabled={
+                  compressing ||
+                  currentPhotos.length >= APP_CONFIG.maxPhotosPerItem
+                }
+                onChange={handlePhotoFiles}
+                className="hidden"
+              />
 
-            {currentPhotos.length > 0 ? (
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-slate-600">
-                  Selected Photos ({currentPhotos.length}/
-                  {APP_CONFIG.maxPhotosPerItem})
-                </p>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <button
+                type="button"
+                disabled={
+                  compressing ||
+                  currentPhotos.length >= APP_CONFIG.maxPhotosPerItem
+                }
+                onClick={() => galleryInputRef.current?.click()}
+                className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-800 transition hover:border-blue-500 disabled:opacity-50"
+              >
+                <ImagePlus className="h-4 w-4 text-blue-700" aria-hidden="true" />
+                <span>{compressing ? 'Compressing...' : 'Choose from Gallery'}</span>
+              </button>
+
+              {currentPhotos.length > 0 && (
+                <div className="grid grid-cols-3 gap-2.5">
                   {currentPhotos.map((src, idx) => (
                     <div
                       key={idx}
-                      className="group relative overflow-hidden rounded-xl border border-slate-200 bg-slate-100"
+                      className="group relative overflow-hidden rounded-lg border border-slate-200 bg-slate-100"
                     >
                       <img
                         src={src}
                         alt={`Uploaded preview ${idx + 1}`}
-                        className="h-32 w-full object-cover"
+                        className="h-24 w-full object-cover"
                       />
                       <button
                         type="button"
                         onClick={() => removePhoto(idx)}
                         aria-label={`Remove photo ${idx + 1}`}
-                        className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-slate-900/75 text-white transition hover:bg-rose-600"
+                        className="absolute top-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-slate-900/75 text-white transition hover:bg-rose-600"
                       >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Trash2 className="h-3 w-3" aria-hidden="true" />
                       </button>
                     </div>
                   ))}
                 </div>
-              </div>
-            ) : (
-              <p className="rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-500">
-                No photos added yet — photos are optional, and a category
-                illustration will be shown if skipped.
-              </p>
-            )}
+              )}
+            </div>
           </div>
         )}
 
-        {/* STEP 4: VERIFICATION & HANDOVER */}
-        {step === 4 && (
+        {/* STEP 2: VERIFICATION & HANDOVER */}
+        {step === 2 && (
           <div className="space-y-4">
             <div className="rounded-lg border border-slate-200 bg-white/80 p-3 text-xs">
               <p className="font-semibold text-slate-800">
@@ -977,7 +923,7 @@ export function ReportPage() {
             <div />
           )}
 
-          {step < 4 ? (
+          {step < 2 ? (
             <button
               type="button"
               onClick={() => void handleNext()}

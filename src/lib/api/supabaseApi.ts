@@ -468,26 +468,30 @@ export class SupabaseCampusFindApi implements CampusFindApi {
       throw new Error(secError.message)
     }
 
-    // Compute and save Smart Matches
-    const candidates = await this.listItems({
-      type: input.type === 'lost' ? 'found' : 'lost',
-    })
-    const createdMapped: Item = { ...inserted, owner: undefined }
-    const matches = findMatchesForItem(createdMapped, candidates)
-
-    for (const { candidate, score, reasons } of matches) {
-      const lostId = inserted.type === 'lost' ? inserted.id : candidate.id
-      const foundId = inserted.type === 'found' ? inserted.id : candidate.id
-      await this.client.from('matches').upsert(
-        { lost_id: lostId, found_id: foundId, score, reasons },
-        { onConflict: 'lost_id,found_id' },
-      )
-      await this.client.rpc('notify_possible_match', {
-        p_target_user_id: candidate.owner_id,
-        p_new_item_id: inserted.id,
-        p_title: 'Possible match found',
-        p_body: `"${inserted.title}" at ${inserted.location} matches your ${candidate.type} report (${reasons.join(', ')}).`,
+    // Compute and save Smart Matches (non-fatal if match notification fails)
+    try {
+      const candidates = await this.listItems({
+        type: input.type === 'lost' ? 'found' : 'lost',
       })
+      const createdMapped: Item = { ...inserted, owner: undefined }
+      const matches = findMatchesForItem(createdMapped, candidates)
+
+      for (const { candidate, score, reasons } of matches) {
+        const lostId = inserted.type === 'lost' ? inserted.id : candidate.id
+        const foundId = inserted.type === 'found' ? inserted.id : candidate.id
+        await this.client.from('matches').upsert(
+          { lost_id: lostId, found_id: foundId, score, reasons },
+          { onConflict: 'lost_id,found_id' },
+        )
+        await this.client.rpc('notify_possible_match', {
+          p_target_user_id: candidate.owner_id,
+          p_new_item_id: inserted.id,
+          p_title: 'Possible match found',
+          p_body: `"${inserted.title}" at ${inserted.location} matches your ${candidate.type} report (${reasons.join(', ')}).`,
+        })
+      }
+    } catch {
+      // Non-fatal: item and secret are already persisted
     }
 
     const ownersMap = await this.fetchPublicProfiles([inserted.owner_id])
@@ -588,12 +592,6 @@ export class SupabaseCampusFindApi implements CampusFindApi {
     if (error || !data) throw new Error(error?.message ?? 'Reopen failed.')
     const row = data as DbItemRow
     const ownersMap = await this.fetchPublicProfiles([row.owner_id])
-
-    // Automatically remove returned item & photos after celebration window
-    window.setTimeout(() => {
-      void this.cleanupReturnedItem(row.id)
-    }, 8000)
-
     return this.mapItemRow(row, viewer, ownersMap)
   }
 
@@ -605,12 +603,6 @@ export class SupabaseCampusFindApi implements CampusFindApi {
     if (error || !data) throw new Error(error?.message ?? 'Close failed.')
     const row = data as DbItemRow
     const ownersMap = await this.fetchPublicProfiles([row.owner_id])
-
-    // Automatically remove returned item & photos after celebration window
-    window.setTimeout(() => {
-      void this.cleanupReturnedItem(row.id)
-    }, 8000)
-
     return this.mapItemRow(row, viewer, ownersMap)
   }
 
@@ -851,12 +843,6 @@ export class SupabaseCampusFindApi implements CampusFindApi {
     }
     const row = data as DbItemRow
     const ownersMap = await this.fetchPublicProfiles([row.owner_id])
-
-    // Automatically remove returned item & photos after celebration window
-    window.setTimeout(() => {
-      void this.cleanupReturnedItem(row.id)
-    }, 8000)
-
     return this.mapItemRow(row, viewer, ownersMap)
   }
 
@@ -950,7 +936,6 @@ export class SupabaseCampusFindApi implements CampusFindApi {
     const { data: rows } = await this.client
       .from('items')
       .select('*')
-      .or('handover_method.eq.security_desk,held_at_desk.eq.true')
       .order('created_at', { ascending: false })
       .returns<DbItemRow[]>()
 
@@ -969,12 +954,6 @@ export class SupabaseCampusFindApi implements CampusFindApi {
     }
     const row = data as DbItemRow
     const ownersMap = await this.fetchPublicProfiles([row.owner_id])
-
-    // Automatically remove returned item & photos after celebration window
-    window.setTimeout(() => {
-      void this.cleanupReturnedItem(row.id)
-    }, 8000)
-
     return this.mapItemRow(row, viewer, ownersMap)
   }
 

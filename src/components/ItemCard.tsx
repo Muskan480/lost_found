@@ -37,11 +37,7 @@ export function ItemCard({ item }: { item: Item }) {
           {item.title}
         </h3>
 
-        <p className="line-clamp-2 text-[13px] leading-relaxed text-slate-600">
-          {item.description}
-        </p>
-
-        <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-200/70 pt-2.5 text-[11px] text-slate-500">
+        <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-200/70 pt-2 text-[11px] text-slate-500">
           <span className="inline-flex items-center gap-1">
             <MapPin className="h-3 w-3 text-slate-400" aria-hidden="true" />
             {item.location}

@@ -71,7 +71,7 @@ export function useCreateItem() {
   return useMutation({
     mutationFn: (input: CreateItemInput) => api.createItem(input),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['items'] })
+      void queryClient.invalidateQueries()
     },
   })
 }

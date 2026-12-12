@@ -24,7 +24,7 @@ describe('Phase 2 Trust Flow (Claims, Privacy, Handover & Role Reversal)', () =>
       expected_answer: 'Red',
       handover_method: 'direct',
       contact_method: 'email',
-      contact_value: 'aarav@college.edu.in',
+      contact_value: 'aarav@poornima.edu.in',
     })
 
     // Meera inspects the item: secret must be null!
@@ -68,7 +68,7 @@ describe('Phase 2 Trust Flow (Claims, Privacy, Handover & Role Reversal)', () =>
     await api.signInDemo('meera')
     const meeraClaims = await api.listClaimsForItem(foundItem.id)
     expect(meeraClaims[0].handover_code).toMatch(/^\d{6}$/)
-    expect(meeraClaims[0].other_party_contact?.value).toBe('aarav@college.edu.in')
+    expect(meeraClaims[0].other_party_contact?.value).toBe('aarav@poornima.edu.in')
 
     const code = meeraClaims[0].handover_code!
 
@@ -97,7 +97,7 @@ describe('Phase 2 Trust Flow (Claims, Privacy, Handover & Role Reversal)', () =>
       expected_answer: 'Meera',
       handover_method: 'direct',
       contact_method: 'email',
-      contact_value: 'meera@college.edu.in',
+      contact_value: 'meera@poornima.edu.in',
     })
 
     // Aarav responds "I found this"
@@ -106,7 +106,7 @@ describe('Phase 2 Trust Flow (Claims, Privacy, Handover & Role Reversal)', () =>
       item_id: lostItem.id,
       answer: 'Battery door says Meera.',
       contact_method: 'email',
-      contact_value: 'aarav@college.edu.in',
+      contact_value: 'aarav@poornima.edu.in',
     })
 
     // Meera approves -> Lost post status becomes 'found'

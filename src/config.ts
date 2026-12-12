@@ -1,7 +1,7 @@
 export const APP_CONFIG = {
   appName: 'CampusFind',
-  collegeName: 'Presidency University',
-  allowedEmailDomains: ['college.edu.in'] as readonly string[],
+  collegeName: 'Poornima University',
+  allowedEmailDomains: ['poornima.edu.in'] as readonly string[],
   campusLocations: [
     'Main Gate',
     'Library',
@@ -80,7 +80,7 @@ export const DEMO_ACCOUNTS = [
     fullName: 'Campus Security Desk',
     email: `security@${APP_CONFIG.allowedEmailDomains[0]}`,
     role: 'security' as const,
-    hint: 'Security Staff • Desk verification',
+    hint: 'Security Staff • Full desk & stats',
   },
 ] as const
 
@@ -89,5 +89,7 @@ export function isAllowedCollegeEmail(email: string): boolean {
   const atIndex = normalized.lastIndexOf('@')
   if (atIndex <= 0) return false
   const domain = normalized.slice(atIndex + 1)
-  return APP_CONFIG.allowedEmailDomains.some((allowed) => allowed.toLowerCase() === domain)
+  return APP_CONFIG.allowedEmailDomains.some(
+    (allowed) => allowed.toLowerCase() === domain,
+  )
 }

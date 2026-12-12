@@ -1,9 +1,9 @@
 # CampusFind — Verified Campus Lost & Found
 
-CampusFind is a mobile-first Lost & Found web application built for **Presidency University** (configurable via `src/config.ts`) that solves campus lost-item recovery with privacy-preserving verification questions, Security Desk custody tracking, Smart Match suggestions, and 6-digit handover confirmation.
+CampusFind is a mobile-first Lost & Found web application built for **Poornima University** (configurable via `src/config.ts`) that solves campus lost-item recovery with privacy-preserving verification questions, Security Desk custody tracking, Smart Match suggestions, and 6-digit handover confirmation.
 
 ## Key Features
-- **College-Verified Access**: Sign-up restricted to allowed campus email domains (`@college.edu.in`) in UI, Postgres trigger, and Supabase `hook_before_user_created`.
+- **College-Verified Access**: Sign-up restricted to allowed campus email domains (`@poornima.edu.in`) in UI, Postgres trigger, and Supabase `hook_before_user_created`.
 - **One-Click Judge Demo Logins**: Enabled via `VITE_SHOW_DEMO_LOGINS=true` (`Aarav`, `Meera`, `Security Desk`). Automatically runs in local `"Demo data"` mode when Supabase env vars are omitted.
 - **4-Step Report Wizard**: Draft autosave, client-side image compression (`browser-image-compression`), good vs. easily-guessed question tips, and automatic **ID Card privacy shielding** (private bucket + signed URLs).
 - **Premium Claim Verification Flow**: 3-step bottom-sheet/modal verification, side-by-side poster review (`Claimant's Answer` vs `Expected Answer`), max 3 attempts, 5-step progress stepper, contact reveal *only* after approval, and 6-digit handover code verification with role reversal on Lost posts.

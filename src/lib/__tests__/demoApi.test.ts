@@ -76,7 +76,7 @@ describe('DemoCampusFindApi Phase 1', () => {
         expected_answer: 'M.N.',
         handover_method: 'direct',
         contact_method: 'email',
-        contact_value: 'meera@college.edu.in',
+        contact_value: 'meera@poornima.edu.in',
       }),
     ).rejects.toThrow(/future/i)
   })
@@ -115,5 +115,42 @@ describe('DemoCampusFindApi Phase 1', () => {
     await api.signInDemo('meera')
     await api.deleteItem(created.id)
     expect(await api.getItem(created.id)).toBeNull()
+  })
+
+  it('allows newly signed-up Poornima users to publish items visible to everyone and Security Desk', async () => {
+    const api = new DemoCampusFindApi()
+    const student = await api.signUp({
+      email: 'rohan@poornima.edu.in',
+      password: 'password123',
+      full_name: 'Rohan Sharma',
+    })
+
+    const created = await api.createItem({
+      type: 'lost',
+      title: 'Casio Scientific Calculator',
+      category: 'Electronics',
+      description: 'Lost near Block A lab after morning lecture.',
+      location: 'Block A',
+      occurred_at: new Date().toISOString(),
+      photos: [],
+      private_details: 'Initials R.S. scratched on back cover',
+      verification_question: 'What initials are scratched on the back cover?',
+      expected_answer: 'R.S.',
+      handover_method: 'direct',
+      contact_method: 'email',
+      contact_value: student.email ?? 'rohan@poornima.edu.in',
+    })
+
+    expect(created.owner_id).toBe(student.id)
+
+    // Another student sees it in listItems
+    await api.signInDemo('aarav')
+    const publicItems = await api.listItems({ q: 'Casio Scientific' })
+    expect(publicItems.some((i) => i.id === created.id)).toBe(true)
+
+    // Security Desk sees all campus items (including direct-handover items)
+    await api.signInDemo('security')
+    const deskItems = await api.listDeskItems()
+    expect(deskItems.some((i) => i.id === created.id)).toBe(true)
   })
 })

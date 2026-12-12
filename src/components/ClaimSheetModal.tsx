@@ -326,7 +326,7 @@ export function ClaimSheetModal({
                     aria-label="Contact details"
                     placeholder={
                       contactMethod === 'email'
-                        ? user?.email ?? 'name@college.edu.in'
+                        ? user?.email ?? `name@${APP_CONFIG.allowedEmailDomains[0]}`
                         : '+91 98765 43210'
                     }
                     className="mt-2 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
