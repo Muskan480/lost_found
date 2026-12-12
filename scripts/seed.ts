@@ -267,6 +267,18 @@ async function main() {
     ])
   }
 
+  const seededReturnedCount = seedItems.filter(
+    (item) => item.status === 'returned',
+  ).length
+  await admin
+    .from('campus_metrics')
+    .upsert({
+      id: 1,
+      reunited_count: seededReturnedCount,
+      total_return_hours: 0,
+      return_samples: 0,
+    })
+
   console.log('Seed completed successfully.')
 }
 

@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { DemoLoginButtons } from '../components/DemoLoginButtons'
 import { APP_CONFIG, isAllowedCollegeEmail } from '../config'
 import { useAuth } from '../hooks/useAuth'
+import { EmailConfirmationRequiredError } from '../lib/api/types'
 
 const domainListText = APP_CONFIG.allowedEmailDomains
   .map((d) => `@${d}`)
@@ -64,6 +65,12 @@ export function AuthPage() {
       await signUp(values)
       navigate(redirectTo, { replace: true })
     } catch (err) {
+      if (err instanceof EmailConfirmationRequiredError) {
+        toast.success(err.message)
+        signInForm.setValue('email', values.email)
+        setMode('signin')
+        return
+      }
       toast.error(err instanceof Error ? err.message : 'Unable to create account.')
     }
   }

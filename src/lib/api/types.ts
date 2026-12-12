@@ -16,6 +16,15 @@ import type {
 
 export type DemoAccountKey = 'aarav' | 'meera' | 'security'
 
+export class EmailConfirmationRequiredError extends Error {
+  constructor(
+    message = 'Account created! Check your Poornima University email inbox to confirm your account before signing in.',
+  ) {
+    super(message)
+    this.name = 'EmailConfirmationRequiredError'
+  }
+}
+
 export interface CampusFindApi {
   readonly mode: 'demo' | 'supabase'
 

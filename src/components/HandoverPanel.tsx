@@ -55,7 +55,7 @@ export function HandoverPanel({
         handoverCode: codeInput.trim(),
       })
       onHandoverReturned?.(item.title)
-      toast.success('Handover verified! Item marked Returned.')
+      toast.success('Handover complete! Item marked Returned.')
       setCodeInput('')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Invalid handover code.')
@@ -93,7 +93,7 @@ export function HandoverPanel({
             <Sparkles className="h-5 w-5" aria-hidden="true" />
           </div>
           <h3 className="text-base font-semibold text-emerald-950">
-            Safely Returned!
+            Handover Complete &mdash; Safely Returned!
           </h3>
           <p className="max-w-md text-xs leading-relaxed text-emerald-900 sm:text-sm">
             Handover code verified. This item has been reunited with its rightful

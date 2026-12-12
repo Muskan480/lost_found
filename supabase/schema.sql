@@ -125,6 +125,12 @@ create policy "profiles_update_own_name_avatar"
   using (id = auth.uid())
   with check (id = auth.uid());
 
+drop policy if exists "profiles_insert_own" on public.profiles;
+create policy "profiles_insert_own"
+  on public.profiles for insert
+  to authenticated
+  with check (id = auth.uid() and role = 'student');
+
 -- Public view exposing ONLY id, full_name, avatar_url (never email or role)
 create or replace view public.public_profiles as
   select id, full_name, avatar_url
@@ -772,6 +778,23 @@ begin
     raise exception 'Invalid 6-digit handover code.';
   end if;
 
+  -- First increment persistent reunited counter before setting status or cleanup
+  insert into public.campus_metrics (id, reunited_count, total_return_hours, return_samples)
+  values (
+    1,
+    1,
+    case
+      when v_claim.decided_at is not null
+        then greatest(1, floor(extract(epoch from (v_claim.decided_at - v_item.created_at)) / 3600)::bigint)
+      else 0
+    end,
+    case when v_claim.decided_at is not null then 1 else 0 end
+  )
+  on conflict (id) do update
+  set reunited_count = public.campus_metrics.reunited_count + 1,
+      total_return_hours = public.campus_metrics.total_return_hours + excluded.total_return_hours,
+      return_samples = public.campus_metrics.return_samples + excluded.return_samples;
+
   perform set_config('campusfind.rpc_bypass', 'true', true);
 
   update public.items
@@ -780,7 +803,7 @@ begin
   returning * into v_item;
 
   insert into public.notifications (user_id, type, title, body, item_id, claim_id)
-  select distinct uid, 'item_returned', 'Item safely returned!',
+  select distinct uid, 'item_returned', 'Handover complete! Item safely returned',
          '"' || v_item.title || '" has been verified and marked Returned.',
          v_item.id, v_claim.id
   from unnest(array[v_item.owner_id, v_claim.claimant_id]) as uid;
@@ -873,6 +896,13 @@ begin
 
   perform set_config('campusfind.rpc_bypass', 'true', true);
 
+  if v_item.status <> 'returned' then
+    insert into public.campus_metrics (id, reunited_count, total_return_hours, return_samples)
+    values (1, 1, 0, 0)
+    on conflict (id) do update
+    set reunited_count = public.campus_metrics.reunited_count + 1;
+  end if;
+
   update public.items
   set status = 'returned'
   where id = p_item_id
@@ -892,8 +922,7 @@ declare
   v_uid uuid := auth.uid();
   v_item public.items%rowtype;
   v_claim public.claims%rowtype;
-  v_hours bigint := 0;
-  v_has_sample integer := 0;
+  v_reunited integer;
 begin
   if v_uid is null then
     raise exception 'Authentication required.';
@@ -921,16 +950,14 @@ begin
     raise exception 'Not authorized to clean up this returned item.';
   end if;
 
-  if v_claim.decided_at is not null then
-    v_hours := greatest(1, floor(extract(epoch from (v_claim.decided_at - v_item.created_at)) / 3600)::bigint);
-    v_has_sample := 1;
-  end if;
-
-  update public.campus_metrics
-  set reunited_count = reunited_count + 1,
-      total_return_hours = total_return_hours + v_hours,
-      return_samples = return_samples + v_has_sample
+  -- Never delete unless the persistent reunited counter exists and is >= 1
+  select reunited_count into v_reunited
+  from public.campus_metrics
   where id = 1;
+
+  if not found or coalesce(v_reunited, 0) < 1 then
+    raise exception 'Persistent reunited counter not updated; aborting cleanup.';
+  end if;
 
   delete from public.items where id = p_item_id;
 end;
@@ -1044,4 +1071,16 @@ create policy "private_proofs_authorized_read"
 -- 9. Realtime publication
 do $$ begin
   alter publication supabase_realtime add table public.notifications;
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  alter publication supabase_realtime add table public.items;
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  alter publication supabase_realtime add table public.claims;
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  alter publication supabase_realtime add table public.campus_metrics;
 exception when duplicate_object then null; end $$;

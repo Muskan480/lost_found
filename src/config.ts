@@ -29,6 +29,7 @@ export const APP_CONFIG = {
   ] as readonly string[],
   maxClaimAttempts: 3,
   maxPhotosPerItem: 5,
+  handoverCleanupDelayMs: 8000,
 } as const
 
 export type CampusLocation = (typeof APP_CONFIG.campusLocations)[number]

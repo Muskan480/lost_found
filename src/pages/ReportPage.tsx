@@ -34,7 +34,11 @@ function todayDateInput(): string {
 
 const reportSchema = z
   .object({
-    type: z.enum(['lost', 'found']),
+    type: z
+      .string()
+      .refine((val) => val === 'lost' || val === 'found', {
+        message: 'Please choose I Found Something or I Lost Something.',
+      }),
     title: z
       .string()
       .trim()
@@ -86,14 +90,15 @@ const reportSchema = z
     }
   })
 
+type ReportFormInput = z.input<typeof reportSchema>
 type ReportFormValues = z.infer<typeof reportSchema>
 
 const STEP_TITLES = ['Details & Photos', 'Verify & Handover'] as const
 
 function buildEmptyValues(
-  type: ItemType,
+  type: ItemType | '',
   defaultEmail: string,
-): ReportFormValues {
+): ReportFormInput {
   return {
     type,
     title: '',
@@ -112,13 +117,14 @@ function buildEmptyValues(
   }
 }
 
-function getInitialValues(defaultEmail: string): ReportFormValues {
+function getInitialValues(defaultEmail: string): ReportFormInput {
   try {
     const raw = window.localStorage.getItem(DRAFT_KEY)
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<ReportFormValues>
+      const parsed = JSON.parse(raw) as Partial<ReportFormInput>
       return {
-        type: parsed.type === 'lost' ? 'lost' : 'found',
+        type:
+          parsed.type === 'lost' || parsed.type === 'found' ? parsed.type : '',
         title: parsed.title ?? '',
         category: parsed.category ?? 'Electronics',
         description: parsed.description ?? '',
@@ -138,7 +144,7 @@ function getInitialValues(defaultEmail: string): ReportFormValues {
     // Ignore invalid draft
   }
 
-  return buildEmptyValues('found', defaultEmail)
+  return buildEmptyValues('', defaultEmail)
 }
 
 function readBlobAsDataUrl(blob: Blob): Promise<string> {
@@ -162,7 +168,7 @@ export function ReportPage() {
 
   const galleryInputRef = useRef<HTMLInputElement | null>(null)
 
-  const form = useForm<ReportFormValues>({
+  const form = useForm<ReportFormInput, unknown, ReportFormValues>({
     resolver: zodResolver(reportSchema),
     defaultValues: getInitialValues(user?.email ?? ''),
     mode: 'onTouched',
@@ -215,7 +221,8 @@ export function ReportPage() {
     )
   }
 
-  const currentType = (watchedAll.type ?? 'found') as ItemType
+  const currentType = watchedAll.type ?? ''
+  const hasChosenType = currentType === 'lost' || currentType === 'found'
   const isLost = currentType === 'lost'
   const currentCategory = (watchedAll.category ?? 'Electronics') as ItemCategory
   const currentPhotos = watchedAll.photos ?? []
@@ -235,12 +242,21 @@ export function ReportPage() {
     }
 
     // Clear old draft when switching Lost <-> Found so form never stays stuck on old type
-    try {
-      window.localStorage.removeItem(DRAFT_KEY)
-    } catch {
-      // Ignore storage error
+    if (currentType === 'lost' || currentType === 'found') {
+      try {
+        window.localStorage.removeItem(DRAFT_KEY)
+      } catch {
+        // Ignore storage error
+      }
+      form.reset(buildEmptyValues(nextType, user.email))
+      return
     }
-    form.reset(buildEmptyValues(nextType, user.email))
+
+    form.setValue('type', nextType, {
+      shouldDirty: true,
+      shouldTouch: true,
+      shouldValidate: true,
+    })
   }
 
   const handleNext = async () => {
@@ -277,8 +293,9 @@ export function ReportPage() {
         selected.map(async (file) => {
           try {
             const compressed = await imageCompression(file, {
-              maxSizeMB: 0.12,
-              maxWidthOrHeight: 960,
+              maxSizeMB: 0.35,
+              maxWidthOrHeight: 1280,
+              initialQuality: 0.7,
               useWebWorker: true,
             })
             return await readBlobAsDataUrl(compressed)
@@ -314,12 +331,14 @@ export function ReportPage() {
     } catch {
       // Ignore storage error
     }
-    form.reset(buildEmptyValues('found', user.email))
+    form.reset(buildEmptyValues('', user.email))
     setStep(1)
     toast.success('Draft cleared.')
   }
 
   const onSubmit = async (values: ReportFormValues) => {
+    if (createItem.isPending) return
+    const itemType: ItemType = values.type === 'lost' ? 'lost' : 'found'
     try {
       const occurredAtIso =
         values.occurred_at === todayDateInput()
@@ -327,7 +346,7 @@ export function ReportPage() {
           : new Date(`${values.occurred_at}T12:00:00`).toISOString()
 
       const created = await createItem.mutateAsync({
-        type: values.type,
+        type: itemType,
         title: values.title,
         category: values.category,
         description: values.description,
@@ -367,15 +386,17 @@ export function ReportPage() {
             <h1 className="text-xl font-semibold text-slate-900 sm:text-2xl">
               Report an Item
             </h1>
-            <span
-              className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
-                isLost
-                  ? 'bg-amber-100/90 text-amber-900'
-                  : 'bg-blue-100/80 text-blue-800'
-              }`}
-            >
-              {isLost ? 'Lost Item' : 'Found Item'}
-            </span>
+            {hasChosenType && (
+              <span
+                className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
+                  isLost
+                    ? 'bg-amber-100/90 text-amber-900'
+                    : 'bg-blue-100/80 text-blue-800'
+                }`}
+              >
+                {isLost ? 'Lost Item' : 'Found Item'}
+              </span>
+            )}
           </div>
           <p className="text-xs text-slate-500 sm:text-sm">
             Step {step} of 2 — {STEP_TITLES[step - 1]} (draft autosaved)
@@ -500,6 +521,11 @@ export function ReportPage() {
                 </p>
               </button>
             </div>
+            {form.formState.errors.type && (
+              <p className="text-xs font-medium text-rose-600">
+                {form.formState.errors.type.message}
+              </p>
+            )}
 
             <div>
               <label
@@ -926,8 +952,14 @@ export function ReportPage() {
           {step < 2 ? (
             <button
               type="button"
+              disabled={!hasChosenType}
               onClick={() => void handleNext()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-800"
+              title={
+                hasChosenType
+                  ? undefined
+                  : 'Select Lost or Found above before continuing'
+              }
+              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Continue
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -935,7 +967,7 @@ export function ReportPage() {
           ) : (
             <button
               type="submit"
-              disabled={createItem.isPending}
+              disabled={createItem.isPending || form.formState.isSubmitting}
               className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-800 disabled:opacity-60"
             >
               <Check className="h-4 w-4" aria-hidden="true" />

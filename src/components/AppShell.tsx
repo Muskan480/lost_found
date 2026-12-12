@@ -28,6 +28,9 @@ export function AppShell() {
       void queryClient.invalidateQueries({ queryKey: ['notifications'] })
       void queryClient.invalidateQueries({ queryKey: ['claimsToReview'] })
       void queryClient.invalidateQueries({ queryKey: ['items'] })
+      void queryClient.invalidateQueries({ queryKey: ['item'] })
+      void queryClient.invalidateQueries({ queryKey: ['itemClaims'] })
+      void queryClient.invalidateQueries({ queryKey: ['matches'] })
       void queryClient.invalidateQueries({ queryKey: ['myClaims'] })
       void queryClient.invalidateQueries({ queryKey: ['deskItems'] })
       void queryClient.invalidateQueries({ queryKey: ['campusStats'] })
@@ -160,6 +163,16 @@ export function AppShell() {
           </div>
         </div>
       </header>
+
+      {/* Visible Demo mode banner when running locally without Supabase */}
+      {isDemoMode && (
+        <div
+          role="status"
+          className="border-b border-amber-300/80 bg-amber-50 px-4 py-1.5 text-center text-xs font-medium text-amber-900"
+        >
+          Demo mode: data is stored only on this device.
+        </div>
+      )}
 
       {/* Main content */}
       <main id="main-content" className="mx-auto max-w-6xl px-3.5 py-4 sm:px-4 sm:py-5">

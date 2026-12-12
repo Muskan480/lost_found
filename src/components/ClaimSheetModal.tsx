@@ -77,8 +77,9 @@ export function ClaimSheetModal({
     setCompressing(true)
     try {
       const compressed = await imageCompression(file, {
-        maxSizeMB: 0.25,
-        maxWidthOrHeight: 1000,
+        maxSizeMB: 0.35,
+        maxWidthOrHeight: 1280,
+        initialQuality: 0.7,
         useWebWorker: true,
       })
       const url = await readBlobAsDataUrl(compressed)

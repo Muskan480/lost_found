@@ -77,7 +77,7 @@ export function ItemDetailPage() {
             <Sparkles className="h-6 w-6" aria-hidden="true" />
           </div>
           <h1 className="text-xl font-bold text-emerald-950">
-            Safely Returned &amp; Archived!
+            Handover Complete &mdash; Safely Returned &amp; Archived!
           </h1>
           <p className="text-sm text-emerald-900">
             &ldquo;{returnedItemTitle}&rdquo; has been reunited with its owner

@@ -520,9 +520,6 @@ export class DemoCampusFindApi implements CampusFindApi {
     if (item.owner_id !== viewer.id) {
       throw new Error('Only the item poster can delete this report.')
     }
-    if (item.status === 'returned') {
-      this.archiveReturnedItemStats(item)
-    }
     this.removeItemRecords(id)
     this.persist()
     this.notifySubscribers()
@@ -531,7 +528,9 @@ export class DemoCampusFindApi implements CampusFindApi {
   async cleanupReturnedItem(id: string): Promise<void> {
     const item = this.state.items.find((i) => i.id === id)
     if (!item || item.status !== 'returned') return
-    this.archiveReturnedItemStats(item)
+    if ((this.state.archivedReturnedCount ?? 0) <= 0) {
+      throw new Error('Reunited counter must be incremented before cleanup.')
+    }
     this.removeItemRecords(id)
     this.persist()
     this.notifySubscribers()
@@ -561,8 +560,12 @@ export class DemoCampusFindApi implements CampusFindApi {
     if (item.owner_id !== viewer.id) {
       throw new Error('Only the poster can close this item.')
     }
-    item.status = 'returned'
+    if (item.status !== 'returned') {
+      this.archiveReturnedItemStats(item)
+      item.status = 'returned'
+    }
     this.persist()
+    this.notifySubscribers()
     return this.formatItemForViewer(item, viewer)
   }
 
@@ -851,7 +854,10 @@ export class DemoCampusFindApi implements CampusFindApi {
     }
 
     const now = new Date().toISOString()
-    item.status = 'returned'
+    if (item.status !== 'returned') {
+      this.archiveReturnedItemStats(item)
+      item.status = 'returned'
+    }
 
     const recipients = new Set([item.owner_id, approvedClaim.claimant_id])
     recipients.forEach((uid) => {
@@ -859,7 +865,7 @@ export class DemoCampusFindApi implements CampusFindApi {
         id: generateId('notif'),
         user_id: uid,
         type: 'item_returned',
-        title: 'Item safely returned!',
+        title: 'Handover complete! Item safely returned',
         body: `"${item.title}" has been verified and marked Returned.`,
         item_id: item.id,
         claim_id: approvedClaim.id,
@@ -873,8 +879,10 @@ export class DemoCampusFindApi implements CampusFindApi {
 
     // Automatically clean up returned item, claims & photos shortly after handover
     window.setTimeout(() => {
-      void this.cleanupReturnedItem(item.id)
-    }, 8000)
+      void this.cleanupReturnedItem(item.id).catch(() => {
+        // Handle cleanup failures gracefully
+      })
+    }, APP_CONFIG.handoverCleanupDelayMs)
 
     return this.formatItemForViewer(item, viewer)
   }
@@ -967,24 +975,9 @@ export class DemoCampusFindApi implements CampusFindApi {
   }
 
   async getStats(): Promise<CampusStats> {
-    const returned = this.state.items.filter((i) => i.status === 'returned')
     const active = this.state.items.filter((i) => i.status !== 'returned')
-
-    let totalHours = this.state.archivedReturnHoursTotal ?? 0
-    let countWithTime = this.state.archivedReturnSamples ?? 0
-    returned.forEach((item) => {
-      const claim = this.state.claims.find(
-        (c) => c.item_id === item.id && c.status === 'approved' && c.decided_at,
-      )
-      if (claim?.decided_at) {
-        const hrs = Math.max(
-          1,
-          differenceInHours(parseISO(claim.decided_at), parseISO(item.created_at)),
-        )
-        totalHours += hrs
-        countWithTime += 1
-      }
-    })
+    const totalHours = this.state.archivedReturnHoursTotal ?? 0
+    const countWithTime = this.state.archivedReturnSamples ?? 0
 
     const locationCounts = new Map<CampusLocation, number>()
     this.state.items
@@ -999,8 +992,7 @@ export class DemoCampusFindApi implements CampusFindApi {
       .slice(0, 3)
 
     return {
-      itemsReunited:
-        returned.length + (this.state.archivedReturnedCount ?? 0),
+      itemsReunited: this.state.archivedReturnedCount ?? 0,
       activeReports: active.length,
       avgReturnHours:
         countWithTime > 0 ? Math.round(totalHours / countWithTime) : 14,

@@ -111,4 +111,25 @@ describe('ReportPage Lost/Found & Camera/Gallery fixes', () => {
     expect(items[0]?.type).toBe('lost')
     expect(items[0]?.status).toBe('lost')
   })
+
+  it('prevents continuing until user chooses Lost or Found on a fresh report', async () => {
+    renderReportPage()
+
+    const foundBtn = await screen.findByRole('radio', {
+      name: /I Found Something/i,
+    })
+    const lostBtn = screen.getByRole('radio', {
+      name: /I Lost Something/i,
+    })
+
+    expect(foundBtn).toHaveAttribute('aria-checked', 'false')
+    expect(lostBtn).toHaveAttribute('aria-checked', 'false')
+    expect(screen.getByRole('button', { name: /Continue/i })).toBeDisabled()
+
+    fireEvent.click(foundBtn)
+    await waitFor(() => {
+      expect(foundBtn).toHaveAttribute('aria-checked', 'true')
+      expect(screen.getByRole('button', { name: /Continue/i })).toBeEnabled()
+    })
+  })
 })

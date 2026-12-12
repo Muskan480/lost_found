@@ -831,7 +831,7 @@ export function createSeedState(): DemoStoreState {
     contacts,
     notifications,
     matches,
-    archivedReturnedCount: 0,
+    archivedReturnedCount: items.filter((i) => i.status === 'returned').length,
     archivedReturnHoursTotal: 0,
     archivedReturnSamples: 0,
   }

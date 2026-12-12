@@ -1,5 +1,5 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { differenceInHours, endOfDay, parseISO, startOfDay } from 'date-fns'
+import { type SupabaseClient } from '@supabase/supabase-js'
+import { endOfDay, parseISO, startOfDay } from 'date-fns'
 import {
   APP_CONFIG,
   DEMO_ACCOUNTS,
@@ -32,7 +32,7 @@ import type {
   UserRole,
 } from '../../types'
 import { findMatchesForItem } from '../matching'
-import type { CampusFindApi, DemoAccountKey } from './types'
+import { EmailConfirmationRequiredError, type CampusFindApi, type DemoAccountKey } from './types'
 
 export const DEMO_ACCOUNT_PASSWORD =
   (import.meta.env.VITE_DEMO_PASSWORD as string | undefined) ||
@@ -140,8 +140,8 @@ export class SupabaseCampusFindApi implements CampusFindApi {
   readonly mode = 'supabase' as const
   private client: SupabaseClient
 
-  constructor(url: string, publishableKey: string) {
-    this.client = createClient(url, publishableKey)
+  constructor(client: SupabaseClient) {
+    this.client = client
   }
 
   private async getProfileById(userId: string): Promise<Profile | null> {
@@ -150,8 +150,31 @@ export class SupabaseCampusFindApi implements CampusFindApi {
       .select('id, full_name, avatar_url, role, email')
       .eq('id', userId)
       .maybeSingle<DbProfileRow>()
-    if (error || !data) return null
-    return { ...data }
+    if (!error && data) return { ...data }
+
+    const { data: authData } = await this.client.auth.getUser()
+    const authUser = authData.user
+    if (authUser?.id === userId && authUser.email && isAllowedCollegeEmail(authUser.email)) {
+      const fallbackName =
+        (typeof authUser.user_metadata?.full_name === 'string' &&
+          authUser.user_metadata.full_name.trim()) ||
+        authUser.email.split('@')[0]
+      const { data: created } = await this.client
+        .from('profiles')
+        .upsert(
+          {
+            id: userId,
+            full_name: fallbackName,
+            role: 'student',
+            email: authUser.email.toLowerCase(),
+          },
+          { onConflict: 'id' },
+        )
+        .select('id, full_name, avatar_url, role, email')
+        .maybeSingle<DbProfileRow>()
+      if (created) return { ...created }
+    }
+    return null
   }
 
   private async fetchPublicProfiles(
@@ -307,11 +330,12 @@ export class SupabaseCampusFindApi implements CampusFindApi {
     if (error || !data.user) {
       throw new Error(error?.message ?? 'Signup failed.')
     }
+    if (!data.session) {
+      throw new EmailConfirmationRequiredError()
+    }
     const profile = await this.getProfileById(data.user.id)
     if (!profile) {
-      throw new Error(
-        'Account created! Please verify your email if confirmation is enabled.',
-      )
+      throw new EmailConfirmationRequiredError()
     }
     return profile
   }
@@ -488,8 +512,10 @@ export class SupabaseCampusFindApi implements CampusFindApi {
 
     // Compute and save Smart Matches (non-fatal if match notification fails)
     try {
+      const oppositeType = input.type === 'lost' ? 'found' : 'lost'
       const candidates = await this.listItems({
-        type: input.type === 'lost' ? 'found' : 'lost',
+        type: oppositeType,
+        status: oppositeType,
       })
       const createdMapped: Item = { ...inserted, owner: undefined }
       const matches = findMatchesForItem(createdMapped, candidates)
@@ -547,7 +573,10 @@ export class SupabaseCampusFindApi implements CampusFindApi {
     return this.mapItemRow(data, viewer, ownersMap)
   }
 
-  private async removeItemStorageFiles(itemId: string): Promise<void> {
+  private async removeItemStorageFiles(
+    itemId: string,
+    strict: boolean,
+  ): Promise<void> {
     const { data: row } = await this.client
       .from('items')
       .select('category, photos')
@@ -561,7 +590,8 @@ export class SupabaseCampusFindApi implements CampusFindApi {
       if (storagePaths.length > 0) {
         const bucket =
           row.category === 'ID Cards' ? 'private-proofs' : 'item-photos'
-        await this.client.storage.from(bucket).remove(storagePaths)
+        const { error } = await this.client.storage.from(bucket).remove(storagePaths)
+        if (error && strict) throw new Error(error.message)
       }
     }
 
@@ -578,7 +608,10 @@ export class SupabaseCampusFindApi implements CampusFindApi {
           Boolean(p) && !p!.startsWith('http') && !p!.startsWith('data:'),
       )
     if (proofPaths.length > 0) {
-      await this.client.storage.from('private-proofs').remove(proofPaths)
+      const { error } = await this.client.storage
+        .from('private-proofs')
+        .remove(proofPaths)
+      if (error && strict) throw new Error(error.message)
     }
   }
 
@@ -586,7 +619,7 @@ export class SupabaseCampusFindApi implements CampusFindApi {
     const viewer = await this.getCurrentUser()
     if (!viewer) throw new Error('Authentication required.')
 
-    await this.removeItemStorageFiles(id)
+    await this.removeItemStorageFiles(id, true)
 
     const { error } = await this.client
       .from('items')
@@ -598,8 +631,15 @@ export class SupabaseCampusFindApi implements CampusFindApi {
   }
 
   async cleanupReturnedItem(id: string): Promise<void> {
-    await this.removeItemStorageFiles(id)
-    await this.client.rpc('cleanup_returned_item', { p_item_id: id })
+    try {
+      await this.removeItemStorageFiles(id, false)
+    } catch {
+      // Storage removal may be skipped when invoked by non-owner holder; DB row still cleans up safely.
+    }
+    const { error } = await this.client.rpc('cleanup_returned_item', {
+      p_item_id: id,
+    })
+    if (error) throw new Error(error.message)
   }
 
   async reopenItem(id: string): Promise<Item> {
@@ -861,6 +901,16 @@ export class SupabaseCampusFindApi implements CampusFindApi {
     }
     const row = data as DbItemRow
     const ownersMap = await this.fetchPublicProfiles([row.owner_id])
+
+    // Auto-cleanup returned item, claims & storage photos shortly after both parties see Handover complete.
+    if (typeof window !== 'undefined') {
+      window.setTimeout(() => {
+        void this.cleanupReturnedItem(itemId).catch(() => {
+          // Handle cleanup errors gracefully without failing handover confirmation
+        })
+      }, APP_CONFIG.handoverCleanupDelayMs)
+    }
+
     return this.mapItemRow(row, viewer, ownersMap)
   }
 
@@ -894,10 +944,25 @@ export class SupabaseCampusFindApi implements CampusFindApi {
 
   subscribeNotifications(callback: () => void): () => void {
     const channel = this.client
-      .channel('campusfind-notifications')
+      .channel('campusfind-live-sync')
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'notifications' },
+        () => callback(),
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'items' },
+        () => callback(),
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'claims' },
+        () => callback(),
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'campus_metrics' },
         () => callback(),
       )
       .subscribe()
@@ -976,50 +1041,31 @@ export class SupabaseCampusFindApi implements CampusFindApi {
   }
 
   async getStats(): Promise<CampusStats> {
-    const { data: itemRows } = await this.client
-      .from('items')
-      .select('id, type, status, location, created_at')
-      .returns<
-        Array<{
-          id: string
-          type: ItemType
-          status: ItemStatus
-          location: CampusLocation
-          created_at: string
-        }>
-      >()
+    const [{ data: itemRows }, { data: metricsRow }] = await Promise.all([
+      this.client
+        .from('items')
+        .select('id, type, status, location')
+        .returns<
+          Array<{
+            id: string
+            type: ItemType
+            status: ItemStatus
+            location: CampusLocation
+          }>
+        >(),
+      this.client
+        .from('campus_metrics')
+        .select('reunited_count, total_return_hours, return_samples')
+        .eq('id', 1)
+        .maybeSingle<{
+          reunited_count: number
+          total_return_hours: number
+          return_samples: number
+        }>(),
+    ])
 
     const items = itemRows ?? []
-    const returned = items.filter((i) => i.status === 'returned')
     const active = items.filter((i) => i.status !== 'returned')
-
-    let totalHours = 0
-    let count = 0
-    if (returned.length > 0) {
-      const { data: decidedClaims } = await this.client
-        .from('claims')
-        .select('item_id, decided_at')
-        .in(
-          'item_id',
-          returned.map((r) => r.id),
-        )
-        .eq('status', 'approved')
-        .returns<Array<{ item_id: string; decided_at: string | null }>>()
-
-      const claimByItem = new Map(
-        (decidedClaims ?? []).map((c) => [c.item_id, c.decided_at]),
-      )
-      returned.forEach((r) => {
-        const decided = claimByItem.get(r.id)
-        if (decided) {
-          totalHours += Math.max(
-            1,
-            differenceInHours(parseISO(decided), parseISO(r.created_at)),
-          )
-          count += 1
-        }
-      })
-    }
 
     const locationCounts = new Map<CampusLocation, number>()
     items
@@ -1033,24 +1079,14 @@ export class SupabaseCampusFindApi implements CampusFindApi {
       .sort((a, b) => b.count - a.count)
       .slice(0, 3)
 
-    const { data: metricsRow } = await this.client
-      .from('campus_metrics')
-      .select('reunited_count, total_return_hours, return_samples')
-      .eq('id', 1)
-      .maybeSingle<{
-        reunited_count: number
-        total_return_hours: number
-        return_samples: number
-      }>()
-
-    const archivedReunited = metricsRow?.reunited_count ?? 0
-    totalHours += metricsRow?.total_return_hours ?? 0
-    count += metricsRow?.return_samples ?? 0
+    const reunitedCount = metricsRow?.reunited_count ?? 0
+    const totalHours = metricsRow?.total_return_hours ?? 0
+    const samples = metricsRow?.return_samples ?? 0
 
     return {
-      itemsReunited: returned.length + archivedReunited,
+      itemsReunited: reunitedCount,
       activeReports: active.length,
-      avgReturnHours: count > 0 ? Math.round(totalHours / count) : 14,
+      avgReturnHours: samples > 0 ? Math.round(totalHours / samples) : 14,
       topHotspots,
     }
   }
