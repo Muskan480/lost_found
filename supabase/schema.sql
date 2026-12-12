@@ -803,7 +803,7 @@ begin
   returning * into v_item;
 
   insert into public.notifications (user_id, type, title, body, item_id, claim_id)
-  select distinct uid, 'item_returned', 'Handover complete! Item safely returned',
+  select distinct uid, 'item_returned'::public.notification_type, 'Handover complete! Item safely returned',
          '"' || v_item.title || '" has been verified and marked Returned.',
          v_item.id, v_claim.id
   from unnest(array[v_item.owner_id, v_claim.claimant_id]) as uid;
