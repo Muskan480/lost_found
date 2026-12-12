@@ -319,7 +319,25 @@ export class SupabaseCampusFindApi implements CampusFindApi {
   async signInDemo(accountKey: DemoAccountKey): Promise<Profile> {
     const target = DEMO_ACCOUNTS.find((a) => a.key === accountKey)
     if (!target) throw new Error('Unknown demo account.')
-    return this.signIn(target.email, DEMO_ACCOUNT_PASSWORD)
+    try {
+      return await this.signIn(target.email, DEMO_ACCOUNT_PASSWORD)
+    } catch (err) {
+      if (target.role === 'student') {
+        try {
+          return await this.signUp({
+            email: target.email,
+            password: DEMO_ACCOUNT_PASSWORD,
+            full_name: target.fullName,
+          })
+        } catch {
+          // Fall through to throw contextual seed instructions
+        }
+      }
+      const base = err instanceof Error ? err.message : 'Demo sign-in failed.'
+      throw new Error(
+        `${base} If demo accounts are not yet seeded in Supabase, run "npm run seed" on the server.`,
+      )
+    }
   }
 
   async signOut(): Promise<void> {

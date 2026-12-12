@@ -61,6 +61,13 @@ async function ensureUser(u: (typeof DEMO_USERS)[number]): Promise<string> {
       throw new Error(`Failed creating ${u.email}: ${error?.message}`)
     }
     userId = data.user.id
+  } else {
+    await admin.auth.admin.updateUserById(userId, {
+      email: u.email,
+      password: demoPassword,
+      email_confirm: true,
+      user_metadata: { full_name: u.full_name },
+    })
   }
 
   await admin.from('profiles').upsert({

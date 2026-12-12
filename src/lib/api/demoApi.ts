@@ -27,6 +27,36 @@ import type { CampusFindApi, DemoAccountKey } from './types'
 import { findMatchesForItem } from '../matching'
 
 const STORAGE_KEY = 'campusfind_demo_state_v2'
+const LEGACY_STORAGE_KEY = 'campusfind_demo_state_v1'
+
+function ensureDemoProfiles(state: DemoStoreState): boolean {
+  let changed = false
+  for (const acct of DEMO_ACCOUNTS) {
+    const existing = state.profiles.find(
+      (p) =>
+        p.email.toLowerCase() === acct.email.toLowerCase() ||
+        p.id === `user-${acct.key}`,
+    )
+    if (!existing) {
+      state.profiles.push({
+        id: `user-${acct.key}`,
+        full_name: acct.fullName,
+        avatar_url: null,
+        role: acct.role,
+        email: acct.email,
+      })
+      changed = true
+    } else if (
+      existing.email.toLowerCase() !== acct.email.toLowerCase() ||
+      existing.role !== acct.role
+    ) {
+      existing.email = acct.email
+      existing.role = acct.role
+      changed = true
+    }
+  }
+  return changed
+}
 
 function cloneState(state: DemoStoreState): DemoStoreState {
   return JSON.parse(JSON.stringify(state)) as DemoStoreState
@@ -34,9 +64,15 @@ function cloneState(state: DemoStoreState): DemoStoreState {
 
 function loadState(): DemoStoreState {
   try {
+    try {
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY)
+    } catch {
+      // Ignore storage removal errors
+    }
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) {
       const seeded = createSeedState()
+      ensureDemoProfiles(seeded)
       seeded.currentUserId = null
       saveState(seeded)
       return seeded
@@ -44,13 +80,18 @@ function loadState(): DemoStoreState {
     const parsed = JSON.parse(raw) as DemoStoreState
     if (!parsed || !Array.isArray(parsed.items) || !Array.isArray(parsed.profiles)) {
       const seeded = createSeedState()
+      ensureDemoProfiles(seeded)
       seeded.currentUserId = null
       saveState(seeded)
       return seeded
     }
+    if (ensureDemoProfiles(parsed)) {
+      saveState(parsed)
+    }
     return parsed
   } catch {
     const seeded = createSeedState()
+    ensureDemoProfiles(seeded)
     seeded.currentUserId = null
     return seeded
   }
@@ -174,6 +215,9 @@ export class DemoCampusFindApi implements CampusFindApi {
     if (password.trim().length < 4) {
       throw new Error('Password must be at least 4 characters.')
     }
+    if (ensureDemoProfiles(this.state)) {
+      this.persist()
+    }
     const existing = this.state.profiles.find(
       (p) => p.email.toLowerCase() === cleanEmail,
     )
@@ -230,12 +274,24 @@ export class DemoCampusFindApi implements CampusFindApi {
     if (!target) {
       throw new Error('Unknown demo account.')
     }
-    const profile = this.state.profiles.find(
-      (p) => p.email.toLowerCase() === target.email.toLowerCase(),
-    )
-    if (!profile) {
-      throw new Error('Demo account not initialized.')
+    if (ensureDemoProfiles(this.state)) {
+      this.persist()
     }
+    const profile =
+      this.state.profiles.find(
+        (p) => p.email.toLowerCase() === target.email.toLowerCase(),
+      ) ??
+      (() => {
+        const created: Profile = {
+          id: `user-${target.key}`,
+          full_name: target.fullName,
+          avatar_url: null,
+          role: target.role,
+          email: target.email,
+        }
+        this.state.profiles.push(created)
+        return created
+      })()
     this.state.currentUserId = profile.id
     this.persist()
     this.notifyAuth()
@@ -906,6 +962,7 @@ export class DemoCampusFindApi implements CampusFindApi {
     if (!item) throw new Error('Item not found.')
     item.held_at_desk = true
     this.persist()
+    this.notifySubscribers()
     return this.formatItemForViewer(item, viewer)
   }
 
@@ -952,9 +1009,16 @@ export class DemoCampusFindApi implements CampusFindApi {
   }
 
   async resetDemoData(): Promise<void> {
-    const currentId = this.state.currentUserId
+    const existingViewer = this.getViewer()
     this.state = cloneState(createSeedState())
-    this.state.currentUserId = currentId
+    ensureDemoProfiles(this.state)
+    if (
+      existingViewer &&
+      !this.state.profiles.some((p) => p.id === existingViewer.id)
+    ) {
+      this.state.profiles.push({ ...existingViewer })
+    }
+    this.state.currentUserId = existingViewer?.id ?? null
     this.persist()
     this.notifyAuth()
     this.notifySubscribers()

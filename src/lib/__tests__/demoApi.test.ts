@@ -153,4 +153,34 @@ describe('DemoCampusFindApi Phase 1', () => {
     const deskItems = await api.listDeskItems()
     expect(deskItems.some((i) => i.id === created.id)).toBe(true)
   })
+
+  it('auto-initializes all 3 demo accounts even if persisted profiles are missing', async () => {
+    window.localStorage.setItem(
+      'campusfind_demo_state_v2',
+      JSON.stringify({
+        currentUserId: null,
+        profiles: [],
+        items: [],
+        secrets: [],
+        claims: [],
+        contacts: [],
+        notifications: [],
+        matches: [],
+        archivedReturnedCount: 0,
+        archivedReturnHoursTotal: 0,
+        archivedReturnSamples: 0,
+      }),
+    )
+
+    const api = new DemoCampusFindApi()
+    const aarav = await api.signInDemo('aarav')
+    expect(aarav.email).toBe('aarav@poornima.edu.in')
+
+    const meera = await api.signInDemo('meera')
+    expect(meera.email).toBe('meera@poornima.edu.in')
+
+    const security = await api.signInDemo('security')
+    expect(security.role).toBe('security')
+    expect(security.email).toBe('security@poornima.edu.in')
+  })
 })
